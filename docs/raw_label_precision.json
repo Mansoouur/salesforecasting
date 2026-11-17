@@ -1,0 +1,32 @@
+{
+  "validation": {
+    "max_label_float32_absolute_difference": 0.0,
+    "raw_source_metrics": {
+      "baseline": {
+        "wape": 19.656241286419057,
+        "mae": 95.0982645110447,
+        "rmse": 383.3441642630169
+      },
+      "lightgbm": {
+        "wape": 15.229170997738345,
+        "mae": 73.67979008415473,
+        "rmse": 293.34145924915447
+      }
+    }
+  },
+  "test": {
+    "max_label_float32_absolute_difference": 0.0,
+    "raw_source_metrics": {
+      "baseline": {
+        "wape": 17.73296067220163,
+        "mae": 84.55667982186432,
+        "rmse": 330.0294973186453
+      },
+      "lightgbm": {
+        "wape": 16.001220901392667,
+        "mae": 76.29916614200671,
+        "rmse": 272.7732906064185
+      }
+    }
+  }
+}

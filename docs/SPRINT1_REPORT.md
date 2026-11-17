@@ -2,15 +2,18 @@
 
 ## Résultat démontré
 
-La chaîne Favorita → features temporelles → baseline → LightGBM → MLflow → PostgreSQL fonctionne sur les données réelles.
+La chaîne Favorita → features temporelles → baseline → LightGBM → MLflow est évaluée sur les données réelles.
+État PostgreSQL de cette vérification : **verified**.
 Le WAPE du test passe de 17.7330 % à 16.0012 %, soit 9.77 % de réduction relative.
 Ce gain concerne ces fenêtres historiques, pas une garantie de performance future.
 
 ## A. Audit initial
 
 Les modules data.py, quality.py et analysis.py ainsi que run_pipeline.py étaient fonctionnels : lecture compacte, contrôles non destructifs, statistiques et graphique descriptif.
-Les huit tests unittest ont été exécutés avant modification : huit réussites. Aucun composant d'apprentissage, suivi MLflow ou stockage PostgreSQL n'existait.
-Les modules et tests historiques sont conservés. Les sept CSV sont identiques à ceux de l'audit initial (SHA-256 vérifiés).
+Lors de l'audit final, les composants ML, MLflow et PostgreSQL existaient localement mais n'étaient pas suivis par Git.
+Le contrôle initial du 17 novembre 2026 a donné 27 réussites et 1 test PostgreSQL ignoré.
+Le XML historique du 15 novembre attestait 28 réussites, PostgreSQL inclus : ces deux décomptes concernent des conditions différentes.
+Les modules et tests historiques sont conservés. Les empreintes SHA-256 des sept CSV sont vérifiées contre le manifeste de l'entraînement.
 
 ## B. Exigences, réalisations et preuves
 
@@ -22,9 +25,9 @@ Les modules et tests historiques sont conservés. Les sept CSV sont identiques �
 | Baseline reproductible | Satisfaite | dernier même jour de semaine connu à l'origine, repli moyenne 7 jours puis zéro si aucun historique |
 | Modèle global | Satisfaite | 54 magasins × 33 familles, un LightGBM direct pour 15 horizons, sauvegarde native et rechargement identique |
 | Évaluation | Satisfaite | WAPE/MAE/RMSE globaux et 15 horizons ; validation distincte du test ; recalcul indépendant des exports |
-| MLflow | Satisfaite | deux candidats tracés, sélection par validation, artefacts et registre avec alias reference relus |
-| PostgreSQL | verified | six tables, synchronisation réelle de 3 000 888 ventes, 26 730 prévisions rejouées et relues sans doublons |
-| Tests | Satisfaite | 28 tests exécutés, 0 échecs, 0 erreurs, 0 ignorés |
+| MLflow | Satisfaite | deux candidats tracés, sélection par validation, artefacts relus ; registre vérifié si demandé lors de l'entraînement |
+| PostgreSQL | verified | six tables ; les comptes et l'aller-retour vérifiés figurent en section F |
+| Tests | Satisfaite | 30 réussites sur 30 tests collectés, 0 échecs, 0 erreurs, 0 ignorés |
 | Documentation et rapport | Satisfaite | README, rapport généré, métriques et preuves compactes versionnables dans docs/ |
 | Kanban GitHub Projects | Non vérifié | aucun connecteur GitHub authentifié disponible ; aucun statut modifié |
 
@@ -45,7 +48,7 @@ Aucune transaction ni promotion future n'est utilisée. test.csv Kaggle n'entre 
 | validation | 2017-05-01 → 2017-06-16 (4 origines) | 2017-05-02 → 2017-07-01 | 106920 |
 | test | 2017-07-01 → 2017-07-31 (3 origines) | 2017-07-02 → 2017-08-15 | 80190 |
 
-Les origines d'apprentissage sont espacées de 14 jours : 907 038 exemples plutôt qu'une expansion de tout l'historique × 15.
+Les origines d'apprentissage sont espacées de 14 jours : 907038 exemples plutôt qu'une expansion de tout l'historique × 15.
 L'apprentissage utilise 2016–avril 2017 pour couvrir un cycle annuel récent ; les données antérieures restent accessibles comme historique, mais ne servent pas toutes de labels.
 La validation comprend quatre blocs de 15 jours (le 1er juin n'est pas une cible), et le test trois blocs consécutifs couvrant 45 jours.
 Les observations déjà disponibles à chaque nouvelle origine de test peuvent alimenter ses features : évaluation à origines glissantes, sans réentraînement.
@@ -83,7 +86,9 @@ Si le dénominateur est nul : 0 si toutes les erreurs sont nulles, sinon +infini
 | 14 | 20.8982 | 14.8217 | 6.0765 |
 | 15 | 15.4058 | 15.1147 | 0.2910 |
 
-Un gain positif en points favorise LightGBM. Le modèle ne domine pas à chaque horizon : les résultats défavorables sont conservés.
+Un gain positif favorise LightGBM. Baseline meilleure aux horizons : J+3, J+5, J+6, J+8, J+10, J+11.
+Le choix sur WAPE global de validation ne garantit pas une domination par horizon sur le test.
+La saisonnalité hebdomadaire peut avantager la baseline ; cette explication reste une hypothèse, sans ablation permettant de l'établir.
 
 ![Prévisions et WAPE du test](test_comparison.png)
 
@@ -91,15 +96,15 @@ Un gain positif en points favorise LightGBM. Le modèle ne domine pas à chaque 
 
 | run_id | leaves | wape | mae | rmse |
 | --- | --- | --- | --- | --- |
-| 0d680f400a184d4a8064d66fa1d949c1 | 31 | 16.0680 | 77.7379 | 307.4394 |
-| d9283205349e44baaae3642cd18b3680 | 63 | 15.2292 | 73.6798 | 293.3415 |
+| 73be91516bf14bfb9cf34cee605ba383 | 31 | 16.0680 | 77.7379 | 307.4394 |
+| 9f8be5ab820c4af7821e3b3996b1be7b | 63 | 15.2292 | 73.6798 | 293.3415 |
 
-Modèle retenu : `d9283205349e44baaae3642cd18b3680`. Les deux candidats ont 180 arbres, learning_rate=0.05, graine 42, objectif regression_l1 et quatre threads.
+Modèle retenu : `9f8be5ab820c4af7821e3b3996b1be7b`. Les deux candidats ont 180 arbres, learning_rate=0.05, graine 42, objectif regression_l1 et quatre threads.
 Le nombre de feuilles (31 ou 63) est sélectionné uniquement par WAPE de validation. Le test est évalué ensuite, sans nouveau réglage ni réentraînement.
 L'objectif L1 minimise la somme des erreurs absolues, cohérente avec WAPE sur une population fixe. Les prévisions exposées sont bornées à zéro.
 Python 3.14.5, dépendances et fenêtres exactes dans [manifest.json](manifest.json).
-SQLite MLflow : outputs/sprint1/mlflow.db ; les modèles et artefacts se trouvent dans outputs/sprint1/mlartifacts.
-Le registre référence la version 1 via l'alias `reference` ; cela prépare une référence manuelle, sans champion/challenger automatisé.
+Pour cet audit : SQLite MLflow dans outputs/final_sprint1/mlflow.db ; artefacts dans outputs/final_sprint1/mlartifacts. Les commandes sans option utilisent outputs/sprint1.
+Version enregistrée correspondant au run : 1 (None si registre non demandé) ; cela prépare une référence manuelle, sans champion/challenger automatisé.
 
 ## E. Exemple réel d'inférence
 
@@ -135,9 +140,32 @@ COPY vers une table temporaire puis UPSERT synchronise les ventes. Un verrou tra
 Les tests d'intégration sont transactionnels avec rollback. Aucun mot de passe n'est conservé dans le code ; DATABASE_URL configure la connexion.
 La base de démonstration est isolée, locale sur 127.0.0.1:55432, avec authentification trust ; destinée uniquement aux essais locaux.
 
-Comptes constatés : `{"stores": 54, "families": 33, "sales": 3000888, "model_versions": 1, "forecast_runs": 1, "forecasts": 26730}`.
+Comptes constatés : `{"stores": 54, "families": 33, "sales": 3000888, "model_versions": 2, "forecast_runs": 2, "forecasts": 53460}`.
 Preuves : [verification.json](verification.json), [pytest.xml](pytest.xml). L'égalité des prédictions avant/après rechargement natif et depuis MLflow a été vérifiée.
-Le pipeline historique complet et pip check ont également été exécutés avec succès.
+Le pipeline historique complet et pip check ont également été exécutés avec succès. La base conserve le run historique et celui de cet audit : 53 460 prévisions au total, dont 26 730 pour le run évalué ; il ne s’agit pas de doublons.
+Les empreintes des deux modèles entraînés et des deux exports de prédictions sont identiques ; voir [repeat_manifest.json](repeat_manifest.json).
+
+## Traçabilité
+
+Commit évalué : `635c3f54c1958bfb04817782049d6e0e3dfbe5d8` ; répertoire modifié au lancement : `False`.
+Début UTC : 2026-11-17T09:46:12.730701+00:00 ; fin UTC : 2026-11-17T09:48:20.681367+00:00.
+Le manifeste référence le commit de code antérieur au commit de publication des preuves : aucune autoréférence.
+Les empreintes du code, des données, du modèle et des exports sont conservées dans le manifeste.
+Deuxième entraînement identique : True.
+Les artefacts historiques étaient associés à un répertoire modifié ; leur ancien hash ne décrivait pas seul le code exécuté.
+
+## Incohérence du cahier des charges
+
+L'intitulé « LevelUP » dans « Existing Baseline Summary », signalé par le porteur du projet, décrit un autre projet.
+Le PDF original n'est pas présent dans ce dépôt et n'a pas été modifié. Paragraphe de remplacement proposé :
+
+> SalesForecastAI dispose d'une chaîne Python de préparation et de contrôle des CSV Corporación Favorita, d'une analyse descriptive, d'une baseline saisonnière et d'un modèle global LightGBM direct J+1 à J+15. Le Sprint 1 comprend une validation temporelle, le suivi MLflow, la persistance PostgreSQL et des tests Pytest. API, interface utilisateur, streaming et orchestration sont prévus dans les sprints suivants.
+
+L’installation indépendante depuis requirements.txt, sans bibliothèques système, a également passé 30 tests et la relecture des artefacts MLflow. Voir [clean_pytest.xml](clean_pytest.xml) et [clean_environment_verification.json](clean_environment_verification.json).
+
+## Difficultés rencontrées
+
+L'audit a dû réconcilier des fichiers locaux non suivis avec une ancienne version GitHub, préserver l'encodage catégoriel des modèles tout en rétablissant des identifiants entiers, et distinguer résultats historiques et nouvelles preuves. Le registre MLflow optionnel était auparavant imposé par le vérificateur. Ces points ont été corrigés ; les métriques n'ont pas changé. La publication GitHub reste bloquée par l'authentification indisponible. Voir [l'audit final](FINAL_AUDIT.md).
 
 ## G. Limites et préparation du Sprint 2
 
@@ -150,4 +178,4 @@ Le pipeline historique complet et pip check ont également été exécutés avec
 - Pour Sprint 2 : conserver le contrat d'inférence, le modèle référencé et DATABASE_URL ; configurer un compte PostgreSQL authentifié pour un service partagé.
 - FastAPI, Streamlit, Kafka, Airflow, monitoring, réentraînement automatique, authentification API et cloud restent hors périmètre et non développés.
 
-Les commandes reproductibles sont détaillées dans [README.md](../README.md). Ce rapport est généré par scripts/build_sprint_report.py à partir des artefacts exécutés, sans valeurs expérimentales inventées.
+Les commandes reproductibles sont détaillées dans [README.md](../README.md). Ce rapport est généré par scripts/build_sprint_report.py à partir des artefacts exécutés, puis complété par les constats de l’audit final, sans valeurs expérimentales inventées.

@@ -1,0 +1,42 @@
+{
+  "date_utc": "2026-11-17T10:23:00.216484+00:00",
+  "evaluated_commit": "635c3f54c1958bfb04817782049d6e0e3dfbe5d8",
+  "code_sha256_matches_training_and_verification": true,
+  "pytest": {
+    "passed": 30,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "junit": "pytest.xml"
+  },
+  "pipeline_all": "passed",
+  "pip_check": "passed",
+  "direct_dependency_versions_match_requirements": true,
+  "predict_cli": "passed",
+  "best_run_cli": "passed",
+  "db_sync_cli": "passed",
+  "db_query_cli": "passed",
+  "integer_export_identifiers": true,
+  "repeat_model_sha256_identical": true,
+  "repeat_prediction_csv_sha256_identical": true,
+  "historical_metrics_recomputed": true,
+  "optional_registry_disabled_verification": "passed",
+  "clean_independent_install": "passed; Python 3.14.5; include-system-site-packages=false",
+  "linux_macos_execution": "not_executed",
+  "github_projects": "not_accessible",
+  "github_push": "blocked: authentication unavailable; dry-run failed",
+  "commands": [
+    "python run_pipeline.py all",
+    "python -m pytest -q --junitxml=outputs/pytest.xml",
+    "python run_ml.py train --output-dir outputs/final_sprint1 --stride 14 --rounds 180 --register",
+    "python run_ml.py train --output-dir outputs/repeat_sprint1 --stride 14 --rounds 180",
+    "python verify_sprint.py --output-dir outputs/final_sprint1 --repeat-dir outputs/repeat_sprint1"
+  ],
+  "clean_environment_tests": {
+    "passed": 30,
+    "failed": 0,
+    "skipped": 0
+  },
+  "clean_environment_pip_check": "passed",
+  "clean_environment_artifact_verification": "passed; repeat run without registry; PostgreSQL tested separately in Pytest"
+}

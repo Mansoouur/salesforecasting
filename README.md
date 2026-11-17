@@ -80,7 +80,7 @@ Un seul LightGBM global direct utilise l’horizon comme variable. Deux candidat
 
 ## Résultats expérimentaux
 
-Mesures historiques vérifiées, paramètres par défaut ; les valeurs et identifiants exacts de l’exécution publiée figurent dans le [manifeste](docs/manifest.json) et le [rapport](docs/SPRINT1_REPORT.md).
+Mesures reproduites le 17/11/2026 depuis le commit `635c3f5`, paramètres par défaut ; les valeurs et identifiants exacts de l’exécution publiée figurent dans le [manifeste](docs/manifest.json) et le [rapport](docs/SPRINT1_REPORT.md).
 
 | Partition / modèle | WAPE (%) | MAE | RMSE |
 | --- | ---: | ---: | ---: |
@@ -111,13 +111,13 @@ La connexion vient de `DATABASE_URL`. `.env.example` documente les variables san
 
 Sans `DATABASE_URL`, le test PostgreSQL est **ignoré**, pas réussi. `-m 'not integration'` le désélectionne. Les huit tests historiques lisent des extraits Kaggle : télécharger les données avant la suite complète. Les tests ML utilisent des fixtures contrôlées.
 
-L’audit initial du 17/11/2026 a donné 27 réussites et 1 ignoré. Le XML du 15/11/2026 contenait 28 réussites avec PostgreSQL. Deux tests de régression supplémentaires portent sur les types/métriques et le déterminisme. Consulter [pytest.xml](docs/pytest.xml) et [verification.json](docs/verification.json) pour les résultats finaux datés.
+L’audit initial du 17/11/2026 a donné 27 réussites et 1 ignoré. Le XML du 15/11/2026 contenait 28 réussites avec PostgreSQL. Deux tests de régression supplémentaires portent sur les types/métriques et le déterminisme. **Validation finale : 30 réussites, 0 échec, 0 ignoré, PostgreSQL inclus.** Deux entraînements indépendants donnent des modèles et prédictions identiques. Consulter [pytest.xml](docs/pytest.xml) et [verification.json](docs/verification.json) pour les résultats finaux datés.
 
 `verify_sprint.py` recalcule WAPE/MAE/RMSE globaux et J+1..J+15, rapproche labels et baseline des sources, recharge les modèles natif et MLflow, contrôle leurs prédictions et fait un aller-retour PostgreSQL si configuré. Le registre est vérifié seulement lorsqu’il a été demandé.
 
 ## Installation et exécution
 
-Environnement validé : **Python 3.14.5**, versions directes fixées dans [requirements.txt](requirements.txt). Utiliser Python 3.14 pour reproduire cet environnement ; les autres versions et plateformes ne sont pas certifiées par cet audit. Les dépendances transitives restent résolues par pip.
+Environnement validé : **Python 3.14.5**, versions directes fixées dans [requirements.txt](requirements.txt). Utiliser Python 3.14 pour reproduire cet environnement ; les autres versions et plateformes ne sont pas certifiées par cet audit. Une installation vierge sans bibliothèques système a également passé les 30 tests et la vérification des artefacts. Les dépendances transitives restent résolues par pip ; [environment-freeze-windows.txt](docs/environment-freeze-windows.txt) conserve la résolution complète validée sous Windows/Python 3.14 (dont des packages spécifiques à Windows).
 
 Depuis la racine du dépôt, sous Windows/PowerShell :
 

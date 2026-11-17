@@ -1,0 +1,67 @@
+{
+  "verified_at_utc": "2026-11-17T10:30:07.342683+00:00",
+  "verification_git_revision": "635c3f54c1958bfb04817782049d6e0e3dfbe5d8",
+  "verification_git_dirty": true,
+  "code_sha256": {
+    "pytest.ini": "f2ad52e781f7c7e881b12156078c995a272ec416b544383194d958738a39f7e7",
+    "requirements.txt": "8b0eb79e632457b5a4c88278a635525282009530f23b4ecbfec6eb408014f5f2",
+    "run_ml.py": "f8a6a55ac5a13223dad80dd6b794cd41ca773d377654624bac8b1df30fd664ac",
+    "run_pipeline.py": "586084259b5998f447ad5e7e0af919b11813af6e170605627699972e77dd1f47",
+    "salesforecast/__init__.py": "a7b03bf84e4de575d85c49d13f4833a6a13bfe86269995e8d2836b7410e74e6c",
+    "salesforecast/analysis.py": "a500d25a81258e02d8a88bd9f0f2728ec2cd503f64e9d69e039216a57eb1adc2",
+    "salesforecast/data.py": "5c71b6a031279ee91c662f77021695c152e348fa958a87d0e869608d787b2ade",
+    "salesforecast/database.py": "6c394dd8538778eaca6da89f69f6edc08d78ec0ac4d324e7d6b6a322bbdd1a2a",
+    "salesforecast/evaluation.py": "74dd14c8a461af250f7d33b5ad97f6ddee7a11b5786bab959dd2e8163dbdec10",
+    "salesforecast/features.py": "c852f49240f9217b556434c79fd102832be655ca2fe76dfe7341b990f9648d4e",
+    "salesforecast/model.py": "5977e5786da1135dd55dbfe572155985ca777dbfc4709d8637c206546262ff27",
+    "salesforecast/quality.py": "c2d27f20645ca93686e8b31d5c8fb8112bc558d91e2fe14e2719d3c8af20cf94",
+    "salesforecast/splits.py": "30e135db2290117c9965469e015205d38e88b54784167c00e04cbcddeba6f8cf",
+    "salesforecast/tracking.py": "6d9fd54c39c09703d60158bd9536ac26f42d66160b64618d79011864c86d8cc3",
+    "salesforecast/training.py": "be630d4c4ba52815fb1af2ba8b4d1b92a491dbc8066d11dbf93075e301313ddf",
+    "scripts/build_sprint_report.py": "0b2835405f9db5b5d56d762bacf5b04b2fc251a68ff08f7bafcf991eacf506d1",
+    "scripts/local_postgres.ps1": "a67378b72f8fc0143984ec00dd09a82139afcb56c01f371c4d7af32b26e9172b",
+    "sql/001_initial.sql": "59d313624c9259c5b9415ecd18cfc6177cd3c64f5157e3bc2ad48b004bfdf361",
+    "tests/test_database.py": "de899e40c7ad07c2166beae4b8f0639d3a02cbb94a7d280dac3b1a3e25bcccf4",
+    "tests/test_ml.py": "061ab5d7e05273d78243aaa2ff660f5aca071046a3fb332166c252f50887a235",
+    "tests/test_pipeline.py": "a737430e3669b0abce9e3a846d349cf4b97753ea5b4a0e3314919d8f8fcfd309",
+    "verify_sprint.py": "5215109f56d77806e5555a30dac4c56b8b27cb783960e4ad48bab46475026c0d"
+  },
+  "training_git_revision": "635c3f54c1958bfb04817782049d6e0e3dfbe5d8",
+  "training_git_dirty": false,
+  "source_hashes_verified": true,
+  "mlflow_run_id": "ff89bcb9a9a94c07bc466b185f699c9a",
+  "mlflow_model_reload_identical": true,
+  "registry_reference_version": null,
+  "metrics_independently_recomputed": [
+    "wape",
+    "mae",
+    "rmse",
+    "global",
+    "J+1..J+15"
+  ],
+  "repeat_training_predictions_identical": false,
+  "metrics": {
+    "validation_baseline": {
+      "wape": 19.656241286419057,
+      "mae": 95.0982645110447,
+      "rmse": 383.3441642630169
+    },
+    "validation_lightgbm": {
+      "wape": 15.229170997738345,
+      "mae": 73.67979008415473,
+      "rmse": 293.34145924915447
+    },
+    "test_baseline": {
+      "wape": 17.73296067220163,
+      "mae": 84.55667982186432,
+      "rmse": 330.0294973186453
+    },
+    "test_lightgbm": {
+      "wape": 16.001220901392667,
+      "mae": 76.29916614200671,
+      "rmse": 272.7732906064185
+    }
+  },
+  "forecast_rows": 26730,
+  "postgres": "not_checked"
+}

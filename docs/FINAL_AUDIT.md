@@ -17,18 +17,72 @@
 
 Modules fonctionnels conservés. Pas de Sprint 2. Vérificateur étendu aux labels sources, prédictions locales/MLflow, métriques globales et par horizon, empreintes et deuxième entraînement. Deux tests de régression ajoutés. Le PDF du professeur n'est pas présent et n'a pas été modifié ; l'incohérence LevelUP sera explicitée dans le rapport généré.
 
-## C. Validation initiale
+## C. Tests et validations exécutés
 
-Avant correction : 27 réussites, 1 ignoré (PostgreSQL arrêté), pip check sans conflit. XML historique : 28 réussites le 15 novembre, incluant PostgreSQL. Après démarrage du cluster local et premières corrections : 30 réussites. Les preuves finales seront enregistrées après le commit du code.
+| Contrôle | Résultat constaté |
+| --- | --- |
+| Suite initiale, PostgreSQL arrêté | 27 réussites, 1 ignoré |
+| Suite corrigée, PostgreSQL démarré | **30 réussites, 0 échec, 0 erreur, 0 ignoré** |
+| Pipeline historique complet | `run_pipeline.py all` terminé avec code 0 |
+| Dépendances | Versions directes conformes ; installation vierge depuis requirements.txt réussie, sans bibliothèques système ; pip check sans conflit dans les deux environnements |
+| Environnement vierge | 30 tests réussis dont PostgreSQL ; vérification des artefacts et modèle MLflow du second run réussie |
+| Entraînement | Deux exécutions indépendantes, chacune comparant 31 et 63 feuilles ; 63 retenues |
+| Reproductibilité | Modèles natifs et CSV validation/test identiques par SHA-256 entre les deux entraînements |
+| Métriques | WAPE, MAE, RMSE recalculés indépendamment, globalement et pour J+1..J+15 ; concordance MLflow/CSV |
+| Labels et baseline | Rapprochés des données sources avec la précision float32 historique conservée |
+| Sérialisation | Prédictions des modèles natif et MLflow identiques sur toutes les lignes validation/test |
+| Prévisions futures | 26 730 lignes, clés uniques, valeurs finies/non négatives, magasins et horizons entiers |
+| PostgreSQL | Synchronisation de 3 000 888 ventes, sauvegarde rejouée et relecture identique des 26 730 prévisions |
+| Registre facultatif | Exécution avec registre et seconde sans registre toutes deux vérifiées |
+| Documentation | Liens locaux vérifiés et graphique inspecté ; aucune référence LevelUP comme fonctionnalité |
+| Git | Fichiers suivis et exclusions inspectés ; aucun CSV Kaggle, modèle, cache, base ou identifiant secret détecté |
 
-## D. Publication et provenance
+Les deux tests supplémentaires valident les types/métriques et la répétabilité de l'apprentissage. Les tests existants couvrent les données, features, fuite temporelle, splits, métriques, modèle et contraintes/idempotence SQL. Le décompte historique de 28 inclut PostgreSQL : [XML historique](historical/pytest.xml). Le décompte de 27 correspond à son exclusion ; il ne fallait pas les présenter comme la même exécution.
 
-Branche main, distant https://github.com/Mansour10-d/SalesForecastAI.git. Le commit de code précède l'expérience ; le commit suivant publie les preuves qui référencent ce code. Aucun force push ni réécriture de l'historique.
+### Mesures réelles sur test
 
-## E. Périmètre pédagogique
+| Modèle | WAPE (%) | MAE | RMSE |
+| --- | ---: | ---: | ---: |
+| Baseline | 17,73296067 | 84,55667982 | 330,02949732 |
+| LightGBM | 16,00122090 | 76,29916614 | 272,77329061 |
 
-Préparation Favorita, baseline, LightGBM global J+1..15, MLflow, PostgreSQL et tests anti-fuite sont implémentés. API, UI, Kafka, Airflow, monitoring, CI et cloud restent hors périmètre.
+Baseline meilleure à J+3, J+5, J+6, J+8, J+10 et J+11 : constat confirmé. Aucune performance imposée ou retouchée. Un rapprochement supplémentaire des exports avec les valeurs brutes de train.csv confirme les mêmes métriques : [précision des labels](raw_label_precision.json). La sélection globale sur validation ne garantit pas une domination à chaque horizon.
 
-## F. Réserves
+La base conserve deux runs (historique et audit), soit 53 460 prévisions au total. Chaque run a 26 730 lignes ; le rejeu du même run n'ajoute pas de doublons. Les tests utilisent rollback. Le serveur local de démonstration a été arrêté après les validations.
 
-Le manifeste historique git_dirty=true reste une preuve historique et ne peut certifier un commit propre. Une exécution propre nouvelle doit remplacer les preuves principales. Le support Linux/macOS et une installation indépendante sans bibliothèques système restent à vérifier ; GitHub Projects n'est pas accessible par un outil connecté dans cette session.
+Preuves : [manifeste](manifest.json), [manifeste du second entraînement](repeat_manifest.json), [vérification](verification.json), [tests](pytest.xml), [synthèse](validation_summary.json), [rapport Sprint 1](SPRINT1_REPORT.md). Preuves de l’environnement vierge : [tests](clean_pytest.xml), [artefacts](clean_environment_verification.json), [versions transitives Windows](environment-freeze-windows.txt). Cette seconde vérification est postérieure aux modifications documentaires (`verification_git_dirty=true`), mais les empreintes du code sont identiques à celles de l’entraînement. Les logs détaillés restent sous outputs/ et sont exclus de Git.
+
+## D. GitHub et chronologie
+
+- Branche : `main` ; distant : [Mansour10-d/SalesForecastAI](https://github.com/Mansour10-d/SalesForecastAI).
+- Ancien commit distant constaté : `2be6c54064b284f6bee30c078b72d01dc5a45cb8`.
+- Commit de code évalué : `635c3f54c1958bfb04817782049d6e0e3dfbe5d8` — `feat: finalize Sprint 1 forecasting and strengthen audit reproducibility`.
+- Exécution principale : 17/11/2026, 09:46:12–09:48:20 UTC ; `git_dirty=false` constaté à l'exécution, run `9f8be5ab820c4af7821e3b3996b1be7b`.
+- Un commit distinct de documentation et preuves suit ce commit de code. Aucun fichier ne prétend contenir son propre hash de commit. Les empreintes des sources du manifeste correspondent au code final ; seules la documentation et les preuves changent ensuite.
+- Nouveaux modules suivis : database, evaluation, features, model, splits, tracking, training ; CLI ML/vérificateur ; scripts ; SQL ; tests ML/PostgreSQL ; documentation et configuration Pytest.
+- Modifications : .gitignore, README, requirements ; ajout de .env.example. Données Kaggle, outputs et environnement virtuel exclus. Aucune suppression de composant fonctionnel.
+- `git push --dry-run origin main` a échoué faute d'authentification utilisable (demande de connexion annulée, saisie du nom d'utilisateur impossible). **Aucune publication n'est déclarée.** Aucune réécriture d'historique ni force push.
+
+Après authentification GitHub avec le compte autorisé, depuis PowerShell :
+
+```powershell
+Set-Location 'CHEMIN_DU_CLONE'
+git status
+git push origin main
+git rev-parse HEAD
+git ls-remote origin refs/heads/main
+```
+
+Les deux derniers hashes doivent être identiques. Vérifier ensuite sur GitHub le README, salesforecast/training.py, sql/001_initial.sql et docs/SPRINT1_REPORT.md. En cas de refus non-fast-forward, récupérer et examiner les changements distants ; ne jamais utiliser --force. Si Git signale « dubious ownership » à cause du propriétaire du bac à sable, ajouter seulement pour cette commande `-c safe.directory="$PWD"` après `git`.
+
+## E. Conformité pédagogique
+
+Les exigences du Sprint 1 sont implémentées et vérifiées dans l'environnement Windows : préparation Favorita, séparation temporelle, baseline, LightGBM global J+1..15, MLflow, PostgreSQL et Pytest anti-fuite. API, UI, Kafka, Airflow, monitoring, CI et cloud restent hors périmètre.
+
+La section LevelUP du cahier des charges, signalée par le porteur du projet, est incohérente avec cet existant. Un paragraphe de remplacement est proposé dans le rapport Sprint 1. Le PDF original n'est pas présent et n'a pas été modifié.
+
+## F. Verdict et limites
+
+**Prêt techniquement à être présenté dans l'environnement validé, mais pas encore publié sur GitHub.** Aucun échec de test ou incohérence de métriques restant dans le périmètre contrôlé. La connexion GitHub est le blocage de livraison : le professeur ne verra pas le Sprint 1 final avant le push.
+
+À vérifier manuellement : authentification/publication, affichage du dépôt distant après push, tâches GitHub Projects (aucun accès connecté, aucun statut modifié), et exécution Linux/macOS (commandes documentées mais non exécutées ici). L'hypothèse de disponibilité des données à la clôture et la généralisation au-delà des 45 jours de test restent des limites expérimentales.
