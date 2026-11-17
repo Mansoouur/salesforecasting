@@ -1,0 +1,18 @@
+{
+  "sources_unchanged_since_initial_audit": true,
+  "mlflow_run_id": "d9283205349e44baaae3642cd18b3680",
+  "mlflow_model_reload_identical": true,
+  "registry_reference_version": 1,
+  "metrics_independently_recomputed": true,
+  "forecast_rows": 26730,
+  "postgres": "verified",
+  "database_run_id": "2025bd36-b2d3-5811-b566-8bc2569d249a",
+  "database_counts": {
+    "stores": 54,
+    "families": 33,
+    "sales": 3000888,
+    "model_versions": 1,
+    "forecast_runs": 1,
+    "forecasts": 26730
+  }
+}

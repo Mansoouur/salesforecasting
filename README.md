@@ -1,79 +1,200 @@
-# SalesForecastAI
+# SalesForecastAI — Présentation du projet
 
-Première chaîne Python de chargement, diagnostic, transformation et analyse du dataset Favorita. Les CSV originaux restent dans `store-sales-time-series-forecasting/` et sont uniquement lus. Aucun notebook, modèle ou service externe n'est nécessaire.
+SalesForecastAI prévoit les quantités vendues par magasin et famille de produits de Corporación Favorita, de **J+1 à J+15**. Le Sprint 1 fournit une chaîne Python expérimentale : préparation, baseline, LightGBM, MLflow, PostgreSQL et tests temporels.
 
-## Données
+Le [rapport du Sprint 1](docs/SPRINT1_REPORT.md) présente les mesures, leur provenance et les limites. Le [rapport d’audit final](docs/FINAL_AUDIT.md) décrit les corrections et validations.
 
-Télécharger les CSV de la compétition [Store Sales - Time Series Forecasting](https://www.kaggle.com/competitions/store-sales-time-series-forecasting/data) et les placer dans `store-sales-time-series-forecasting/`. Les données ne sont pas incluses dans le dépôt ; elles sont nécessaires pour exécuter la chaîne et les tests.
+## Contexte et problématique métier
 
-Dimensions vérifiées sur les fichiers fournis :
+Anticiper les quantités peut aider à planifier les stocks. Les ventes observées ne mesurent cependant ni la demande perdue en rupture ni le chiffre d’affaires. Les unités des familles sont hétérogènes ; un gain de WAPE ne prouve pas un gain de rentabilité.
 
-| Fichier | Lignes × colonnes | Grain, colonnes et rôle |
-|---|---:|---|
-| `train.csv` | 3 000 888 × 6 | Jour × magasin × famille ; `id`, `date`, `store_nbr`, `family`, `sales`, `onpromotion`. Historique du 01/01/2013 au 15/08/2017. |
-| `test.csv` | 28 512 × 5 | Même grain, sans `sales` ; horizon du 16 au 31/08/2017. |
-| `stores.csv` | 54 × 5 | Un magasin par `store_nbr` ; `city`, `state`, `type`, `cluster`. |
-| `transactions.csv` | 83 488 × 3 | Magasin/jour ; `date`, `store_nbr`, `transactions`, du 01/01/2013 au 15/08/2017. |
-| `oil.csv` | 1 218 × 2 | `date`, `dcoilwtico` (prix du pétrole) ; du 01/01/2013 au 31/08/2017. |
-| `holidays_events.csv` | 350 × 6 | Événement ; `date`, `type`, `locale`, `locale_name`, `description`, `transferred` ; du 02/03/2012 au 26/12/2017. Plusieurs événements peuvent partager une date. |
-| `sample_submission.csv` | 28 512 × 2 | `id`, `sales` ; modèle de soumission Kaggle, sans ventes observées. |
+## Objectifs du Sprint 1
 
-`sales` est une quantité, parfois fractionnaire, pas un chiffre d'affaires. Les familles peuvent utiliser des unités différentes : les classements en quantités ne mesurent pas leur valeur économique. `onpromotion` compte les articles en promotion dans la famille ; ce n'est pas un booléen. Les transactions ne sont pas des quantités vendues par famille.
+- Préparer Favorita sans modifier les CSV originaux.
+- Construire des variables disponibles à la clôture de chaque origine et séparer chronologiquement les labels.
+- Comparer une baseline saisonnière à un LightGBM global multi-horizon.
+- Tracer les expériences et sauvegarder/recharger les modèles avec MLflow.
+- Stocker et relire les ventes et prévisions dans PostgreSQL ; valider le code avec Pytest.
 
-Relations futures : magasins sur `store_nbr`, transactions sur `(date, store_nbr)`, pétrole sur `date`, prédictions/soumission sur `id`. Les jours fériés doivent être filtrés selon leur portée (`locale`, ville/État) et leur transfert avant agrégation et jointure. Une jointure brute sur leur date multiplierait certaines lignes de ventes. Les transactions futures ne sont pas fournies : ne pas en faire une variable supposée connue pour l'horizon de prévision.
+## Dataset Corporación Favorita
 
-## Organisation
+Télécharger les sept CSV depuis la [compétition Kaggle](https://www.kaggle.com/competitions/store-sales-time-series-forecasting/data), selon ses conditions d’accès, et les extraire dans `store-sales-time-series-forecasting/` :
 
-- `salesforecast/data.py` : présence des fichiers, schémas, lecture compacte, conversion des dates et nombres, tri stable.
-- `salesforecast/quality.py` : diagnostics non destructifs, clés, valeurs, calendrier et couverture entre tables.
-- `salesforecast/analysis.py` : statistiques et graphique des ventes.
-- `run_pipeline.py` : commandes des quatre étapes et exécution complète.
-- `tests/test_pipeline.py` : tests des fonctions importantes sur des extraits réels. Les cas invalides sont introduits uniquement en mémoire ; aucun dataset fictif n'est créé.
+| CSV | Rôle |
+| --- | --- |
+| `train.csv` | 3 000 888 ventes historiques, 54 magasins × 33 familles, 2013–15/08/2017 |
+| `stores.csv` | Ville, État, type et cluster des 54 magasins |
+| `oil.csv` | Prix du pétrole, avec valeurs manquantes |
+| `holidays_events.csv` | Événements et portée géographique |
+| `transactions.csv` | Transactions par magasin/jour, conservées pour les diagnostics |
+| `test.csv` | Dates futures Kaggle, sans ventes observées |
+| `sample_submission.csv` | Format de soumission, sans vérité terrain |
 
-Les fonctions retournent des DataFrames ou des statistiques réutilisables. Exemple de réutilisation :
+Les CSV sont exclus de Git. `sales` est une quantité parfois fractionnaire ; `onpromotion` est un nombre d’articles, pas un booléen. Les quatre 25 décembre absents restent manquants. Les zéros observés sont conservés. Les transactions ne sont pas utilisées par le modèle.
 
-```python
-from salesforecast.data import load_data, transform_table
+## Architecture du projet
 
-tables = load_data(names=['train', 'stores'])
-train = transform_table(tables['train'])
+```text
+CSV Favorita → data / quality / analysis → diagnostics
+             → features + splits → baseline / LightGBM
+                                  → evaluation → exports et rapport
+                                  → MLflow → modèles et provenance
+                                  → PostgreSQL → ventes et prévisions
 ```
 
-Le chargement conserve les dates sous forme de catégories compactes ; `transform_table` les convertit en dates et réduit la taille des entiers sans tronquer les valeurs. Les ventes restent en `float64`. Le DataFrame historique chargé occupe environ 100,26 Mio ; ce chiffre n'est pas le pic mémoire du processus, qui augmente lors des tris et contrôles. Aucun export des trois millions de lignes n'est produit.
+| Fichiers | Responsabilité |
+| --- | --- |
+| `salesforecast/data.py`, `quality.py`, `analysis.py` | Lecture, transformations non destructives et analyse |
+| `salesforecast/features.py`, `splits.py` | Variables à l’origine et séparation temporelle |
+| `salesforecast/model.py`, `training.py` | Apprentissage, sélection, sérialisation et inférence |
+| `salesforecast/evaluation.py`, `tracking.py` | Métriques, graphique et MLflow |
+| `salesforecast/database.py`, `sql/001_initial.sql` | Schéma et persistance transactionnelle |
+| `run_pipeline.py`, `run_ml.py`, `verify_sprint.py` | Commandes et vérification des artefacts |
+| `tests/`, `scripts/`, `docs/` | Tests, génération du rapport, preuves compactes |
 
-## Exécution dans VS Code
+## Pipeline Data Science / Machine Learning
 
-Ouvrir le dossier du projet dans VS Code, puis son terminal PowerShell. Environnement vérifié : Python 3.14.5, pandas 3.0.3, matplotlib 3.11.0. Les versions de dépendances sont fixées dans `requirements.txt`.
+Le pipeline descriptif contrôle les schémas, doublons, valeurs, références et dates. L’entraînement construit les features pour les origines définies dans `splits.py`, compare deux candidats sur validation, puis mesure le modèle sélectionné sur test. Il ne réentraîne pas sur validation/test.
 
-Pour isoler les dépendances (une seule fois, Python 3.11 ou plus récent) :
+| Partition | Origines (paramètres par défaut) | Labels | Exemples |
+| --- | --- | --- | ---: |
+| Apprentissage | 01/01/2016–07/04/2017, pas 14 jours | 02/01/2016–22/04/2017 | 907 038 |
+| Validation | 01/05, 16/05, 01/06, 16/06/2017 | 02/05–01/07, hors 01/06 | 106 920 |
+| Test | 01/07, 16/07, 31/07/2017 | 02/07–15/08/2017 | 80 190 |
+
+Les labels ne se chevauchent pas entre partitions. Le test est une évaluation à origines glissantes : les ventes devenues disponibles à une nouvelle origine alimentent ses features, sans réentraînement. Le fichier Kaggle `test.csv` n’entre pas dans les métriques.
+
+## Feature Engineering et protection temporelle
+
+L’origine `t` est la clôture de la journée : `sales_current=y(t)`, lags calendaires 1/7/14/28, moyennes/écarts-types/comptages 7/14/28 incluant `t`, tendance, promotions historiques et calendrier déterministe de la cible. Le pétrole est la dernière valeur connue à `t`, sans remplissage depuis le futur. Les événements sont utilisés à l’origine uniquement, filtrés par portée et transfert.
+
+Magasin, famille, ville, État, type et cluster sont catégoriels pour LightGBM ; le vocabulaire est figé à l’apprentissage. Une catégorie inconnue devient manquante. `store_nbr` et `horizon` restent entiers dans les exports, dates en ISO, familles textuelles, ventes et prédictions numériques. L’encodage interne des catégories numériques conserve la représentation historique pour recharger les modèles existants. Les features et labels ML utilisent la précision float32 historique ; les calculs de métriques utilisent float64.
+
+Les absences restent NaN ; seuls les labels manquants sont exclus. Les tests modifient les ventes/promotions/pétrole futurs pour vérifier que les features restent identiques. L’absence de fuite suppose que les observations du jour sont disponibles à la clôture ; le dataset ne contient pas d’horodatage de publication permettant de vérifier cette hypothèse opérationnelle.
+
+## Baseline et modèle LightGBM
+
+La baseline répète le dernier même jour de semaine connu à l’origine ; J+8/J+15 remontent de 14/21 jours depuis la cible. Repli : moyenne sur sept jours, puis zéro uniquement si aucun historique utilisable.
+
+Un seul LightGBM global direct utilise l’horizon comme variable. Deux candidats : 31 et 63 feuilles, 180 arbres, learning rate 0,05, objectif L1, graine 42, quatre threads et mode déterministe. Le WAPE de validation sélectionne le modèle. Les prédictions sont finies et bornées à zéro.
+
+## Résultats expérimentaux
+
+Mesures historiques vérifiées, paramètres par défaut ; les valeurs et identifiants exacts de l’exécution publiée figurent dans le [manifeste](docs/manifest.json) et le [rapport](docs/SPRINT1_REPORT.md).
+
+| Partition / modèle | WAPE (%) | MAE | RMSE |
+| --- | ---: | ---: | ---: |
+| Validation / baseline | 19,6562 | 95,0983 | 383,3442 |
+| Validation / LightGBM | 15,2292 | 73,6798 | 293,3415 |
+| Test / baseline | 17,7330 | 84,5567 | 330,0295 |
+| Test / LightGBM | 16,0012 | 76,2992 | 272,7733 |
+
+WAPE = 100 × somme des erreurs absolues / somme des ventes absolues ; MAE et RMSE sont en quantités. Le WAPE global n’est pas une moyenne des WAPE par horizon. Dénominateur nul : zéro si prévisions parfaites, sinon infini.
+
+La baseline reste meilleure à **J+3, J+5, J+6, J+8, J+10 et J+11**. La sélection globale ne garantit pas une domination à chaque horizon. Le gain global historique relatif de 9,77 % concerne ces 45 jours uniquement.
+
+![Comparaison réelle et WAPE par horizon](docs/test_comparison.png)
+
+## MLflow et PostgreSQL
+
+MLflow conserve hyperparamètres, métriques globales et par horizon, versions, empreintes des sources, fichiers de code et modèles. Par défaut : `outputs/sprint1/mlflow.db` et `outputs/sprint1/mlartifacts/`. `--register` ajoute le registre `SalesForecastAI` et l’alias manuel `reference`. `best-run` recherche le meilleur WAPE de validation de l’expérience : comparer uniquement des protocoles identiques. Le manifeste identifie toujours le candidat choisi dans son propre entraînement.
+
+PostgreSQL contient `stores`, `families`, `sales`, `model_versions`, `forecast_runs`, `forecasts`. Clés primaires/étrangères, unicité origine/version, horizon 1..15, cible=origine+horizon et valeurs finies non négatives sont contraintes. COPY/UPSERT et transactions permettent de rejouer les insertions.
+
+La connexion vient de `DATABASE_URL`. `.env.example` documente les variables sans secret ; les scripts ne chargent pas automatiquement un fichier `.env`. Modèles, bases et exports volumineux sont exclus de Git et régénérés par les commandes ci-dessous.
+
+## Tests et validation
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q --junitxml=outputs/pytest.xml
+```
+
+Sans `DATABASE_URL`, le test PostgreSQL est **ignoré**, pas réussi. `-m 'not integration'` le désélectionne. Les huit tests historiques lisent des extraits Kaggle : télécharger les données avant la suite complète. Les tests ML utilisent des fixtures contrôlées.
+
+L’audit initial du 17/11/2026 a donné 27 réussites et 1 ignoré. Le XML du 15/11/2026 contenait 28 réussites avec PostgreSQL. Deux tests de régression supplémentaires portent sur les types/métriques et le déterminisme. Consulter [pytest.xml](docs/pytest.xml) et [verification.json](docs/verification.json) pour les résultats finaux datés.
+
+`verify_sprint.py` recalcule WAPE/MAE/RMSE globaux et J+1..J+15, rapproche labels et baseline des sources, recharge les modèles natif et MLflow, contrôle leurs prédictions et fait un aller-retour PostgreSQL si configuré. Le registre est vérifié seulement lorsqu’il a été demandé.
+
+## Installation et exécution
+
+Environnement validé : **Python 3.14.5**, versions directes fixées dans [requirements.txt](requirements.txt). Utiliser Python 3.14 pour reproduire cet environnement ; les autres versions et plateformes ne sont pas certifiées par cet audit. Les dépendances transitives restent résolues par pip.
+
+Depuis la racine du dépôt, sous Windows/PowerShell :
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe run_pipeline.py all
+.\.venv\Scripts\python.exe run_ml.py train --stride 14 --rounds 180 --register
+.\.venv\Scripts\python.exe run_ml.py predict --origin 2017-08-15
+.\.venv\Scripts\python.exe run_ml.py best-run
+.\.venv\Scripts\python.exe verify_sprint.py
+.\.venv\Scripts\python.exe scripts/build_sprint_report.py
+.\.venv\Scripts\mlflow.exe ui --backend-store-uri sqlite:///outputs/sprint1/mlflow.db --host 127.0.0.1 --port 5000
 ```
 
-Dans VS Code, choisir `.venv\Scripts\python.exe` avec **Python: Select Interpreter**. Les commandes suivantes utilisent directement cet interpréteur et ne nécessitent pas d'activer PowerShell :
+Lancer Pytest avant de générer le rapport. Consulter [MLflow local](http://127.0.0.1:5000). Les chemins de données et de sortie sont personnalisables avec `--data-dir` et `--output-dir` ; `predict` accepte aussi `--model-dir`. Les artefacts MLflow locaux contiennent des chemins absolus : les régénérer après un déplacement du projet.
+
+PostgreSQL 18 installé, cluster local de démonstration :
 
 ```powershell
-.\.venv\Scripts\python.exe run_pipeline.py all
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\scripts\local_postgres.ps1 start
+$env:DATABASE_URL='postgresql://salesforecast_test@127.0.0.1:55432/postgres'
+.\.venv\Scripts\python.exe run_ml.py db-init
+.\.venv\Scripts\python.exe run_ml.py db-sync
+.\.venv\Scripts\python.exe run_ml.py db-save
+# Remplacer UUID_RETOURNE par la sortie de db-save
+.\.venv\Scripts\python.exe run_ml.py db-query --run-id UUID_RETOURNE
+.\.venv\Scripts\python.exe -m pytest -q --junitxml=outputs/pytest.xml
+.\.venv\Scripts\python.exe verify_sprint.py
+.\scripts\local_postgres.ps1 stop
 ```
 
-La chaîne a été vérifiée avec le Python déjà installé : `python run_pipeline.py all` et `python -m unittest discover -s tests -v`. Ces commandes conviennent aussi si les dépendances sont déjà disponibles. Huit tests passent.
+Le script accepte `-PgBin` pour un autre dossier d’installation. Le cluster `outputs/postgres-test/` utilise `trust` sur 127.0.0.1 uniquement ; réserver ce mode à la démonstration locale. Pour une base partagée, utiliser un compte authentifié et définir `DATABASE_URL` dans l’environnement.
 
-Le graphique est généré dans `outputs/ventes_journalieres.png`. C'est le seul fichier de résultat créé par la chaîne. `--data-dir CHEMIN` permet de changer de source et `--output-dir CHEMIN` de choisir la destination du graphique.
+Linux/macOS (commandes équivalentes, non exécutées dans cet audit Windows) :
 
-## Résultats et limites vérifiés
+```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+python run_pipeline.py all
+python run_ml.py train --register
+python -m pytest -q --junitxml=outputs/pytest.xml
+# Pour une base déjà créée et autorisée :
+export DATABASE_URL='postgresql://USER:PASSWORD@localhost:5432/salesforecast'
+python run_ml.py db-init
+python run_ml.py db-sync
+python run_ml.py db-save
+python verify_sprint.py
+python scripts/build_sprint_report.py
+mlflow ui --backend-store-uri sqlite:///outputs/sprint1/mlflow.db --host 127.0.0.1 --port 5000
+```
 
-- Historique : **54 magasins, 33 familles, 1 684 jours observés**, 3 000 888 lignes. Les jours présents ont chacun 1 782 lignes, sans doublon de clé.
-- Aucun doublon exact, doublon de clé attendue, date non interprétable, vente négative ou référence à un magasin inconnu détecté. Cela ne prouve pas l'absence de toute anomalie métier.
-- Pétrole : **43 valeurs manquantes sur 1 218 (3,53 %)**. Avant la préparation des variables : définir une règle d'imputation temporelle sans utiliser d'information future. Les dates sans ligne dans `oil.csv` doivent aussi être traitées lors de l'alignement au calendrier quotidien.
-- Ventes à zéro : **939 130 lignes (31,30 %)**, conservées. Leur présence ne permet pas à elle seule de distinguer absence de demande, fermeture ou indisponibilité.
-- Ventes élevées : **2 912 lignes** strictement au-dessus du quantile 99,9 % de leur famille, calculé sur tout l'historique. Signal exploratoire, pas preuve d'erreur ni seuil à réutiliser tel quel dans une validation temporelle.
-- Calendrier : **25 décembre 2013, 2014, 2015 et 2016 absents**. Ne pas interpréter automatiquement ces absences comme des ventes nulles.
-- Transactions : **7 448 couples magasin/jour sur 90 936 (8,19 %)** présents dans les ventes sans ligne correspondante dans les transactions. Priorité moyenne avant jointure ; leur cause n'est pas établie.
-- Somme historique de `sales` : **1 073 644 952,2031** ; médiane par ligne : **11** ; maximum : **124 717**. Famille en tête en quantités cumulées : **GROCERY I** ; magasin : **44**. Ces classements ne sont pas des classements de rentabilité.
-- Août 2017 contient **15 jours** dans le train : son total n'est pas directement comparable à un mois complet. Le tableau mensuel affiche le nombre de jours observés et une moyenne par jour observé.
-- Le graphique montre les totaux journaliers et une moyenne mobile sur 28 jours complets. Les jours absents restent manquants ; les interruptions de la moyenne mobile ne sont pas des ventes nulles. L'évolution agrégée ne permet pas d'attribuer une cause aux changements observés.
+Selon la plateforme, LightGBM peut nécessiter un runtime OpenMP. Les données, modèles et bases locales ne sont pas nécessaires à la lecture du dépôt, mais le sont aux vérifications correspondantes.
 
-La conversion et le tri préservent les nombres de lignes, les valeurs manquantes et la somme des ventes. Le nettoyage approfondi, les jointures et les variables de prévision seront intégrés progressivement aux modules du projet. Aucun entraînement ni service externe n’est implémenté à ce stade.
+Pour vérifier un second entraînement sans écraser le premier :
+
+```powershell
+.\.venv\Scripts\python.exe run_ml.py train --output-dir outputs/repeat --stride 14 --rounds 180
+.\.venv\Scripts\python.exe verify_sprint.py --repeat-dir outputs/repeat
+```
+
+**Chronologie des preuves :** commiter le code, exécuter depuis un état propre, puis publier les preuves dans un commit distinct. `git_revision` désigne le code évalué ; `git_dirty` reflète l’état réel au lancement. Le manifeste inclut dates UTC, dépendances, paramètres, fenêtres et empreintes. Il ne prétend pas contenir le hash du commit qui l’ajoute lui-même. Pour un état modifié, les empreintes du code complètent le hash Git sans transformer artificiellement `git_dirty` en faux.
+
+## Organisation des sprints
+
+| Sprint | Périmètre | État |
+| --- | --- | --- |
+| 1 | Favorita, protection temporelle, baseline, LightGBM, MLflow, PostgreSQL, Pytest | Implémenté ; preuves et limites dans le rapport |
+| 2 | FastAPI, Streamlit, Kafka | Non développé |
+| 3 | Airflow, monitoring, réentraînement, sécurité | Non développé |
+| 4 | Industrialisation, GitHub Actions, Cloud | Non développé |
+
+L’incohérence « LevelUP » du cahier des charges est signalée, avec un paragraphe de remplacement, dans le rapport. Le PDF du professeur n’a pas été modifié. GitHub Projects n’est pas validé par les preuves de code : aucun statut n’est changé sans accès vérifiable.
+
+## Limites et perspectives
+
+Évaluation limitée à 45 jours de test, deux configurations et des données historiques ; pas d’intervalles, d’ablation ni de mesure de démarrage sans historique. Les volumes importants dominent le WAPE. L’inférence produit 26 730 lignes jusqu’au 30 août 2017 : J+16, nécessaire au dernier jour Kaggle, est hors du contrat. Les observations doivent être disponibles à la clôture. Le Sprint 1 est une base expérimentale reproductible, pas un service exploité en production.
