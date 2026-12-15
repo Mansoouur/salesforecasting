@@ -23,3 +23,7 @@ postgres-data/
 *.db-*
 .coverage
 htmlcov/
+kafka-data/
+*.sql.gz
+*.pgdump
+node_modules/
