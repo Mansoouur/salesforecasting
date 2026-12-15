@@ -80,8 +80,6 @@ def initialize(cfg: Settings, engine: ForecastService) -> dict:
         return engine.generate(conn, run, initial)
 
 
-log = logging.getLogger(__name__)
-
 if __name__ == "__main__":
     config = Settings()
     config.configure_logging()
