@@ -1,0 +1,124 @@
+{
+  "verified_at": "2026-12-15T21:48:52.394980+00:00",
+  "success": true,
+  "revision": "9a1c89a375fef724dffbf540e214b97fd050e5bb",
+  "dirty": false,
+  "simulation_id": "check-21633396ce72",
+  "topic": "sales.verify.check-21633396ce72",
+  "pair": {
+    "store_nbr": 1,
+    "family": "GROCERY I"
+  },
+  "days": [
+    {
+      "status": {
+        "simulation_id": "check-21633396ce72",
+        "start_date": "2017-07-02",
+        "end_date": "2017-08-15",
+        "history_start": "2013-01-01",
+        "available_date": "2017-07-01",
+        "last_complete_date": "2017-07-01",
+        "model_version": "9f8be5ab820c4af7821e3b3996b1be7b",
+        "expected": 1782,
+        "received": 0,
+        "inserted": 0,
+        "duplicates": 0,
+        "rejected": 0,
+        "state": "initialized"
+      },
+      "future_http": 409,
+      "observed": 2871.0,
+      "sales_current": 2871.0,
+      "lag_1": 2916.0,
+      "first_target": "2017-07-02",
+      "last_target": "2017-07-16",
+      "predicted_total": 43013.12068156768,
+      "horizons": 15,
+      "streamlit": "origin, chart and forecast table verified",
+      "post_http": 200
+    },
+    {
+      "status": {
+        "simulation_id": "check-21633396ce72",
+        "start_date": "2017-07-02",
+        "end_date": "2017-08-15",
+        "history_start": "2013-01-01",
+        "available_date": "2017-07-02",
+        "last_complete_date": "2017-07-02",
+        "model_version": "9f8be5ab820c4af7821e3b3996b1be7b",
+        "expected": 1782,
+        "received": 3564,
+        "inserted": 1782,
+        "duplicates": 1782,
+        "rejected": 0,
+        "state": "in_progress"
+      },
+      "future_http": 409,
+      "observed": 1222.0,
+      "sales_current": 1222.0,
+      "lag_1": 2871.0,
+      "first_target": "2017-07-03",
+      "last_target": "2017-07-17",
+      "predicted_total": 41724.5477141701,
+      "horizons": 15,
+      "streamlit": "origin, chart and forecast table verified",
+      "post_http": 200
+    },
+    {
+      "status": {
+        "simulation_id": "check-21633396ce72",
+        "start_date": "2017-07-02",
+        "end_date": "2017-08-15",
+        "history_start": "2013-01-01",
+        "available_date": "2017-07-03",
+        "last_complete_date": "2017-07-03",
+        "model_version": "9f8be5ab820c4af7821e3b3996b1be7b",
+        "expected": 1782,
+        "received": 5346,
+        "inserted": 3564,
+        "duplicates": 1782,
+        "rejected": 0,
+        "state": "in_progress"
+      },
+      "future_http": 409,
+      "observed": 2952.0,
+      "sales_current": 2952.0,
+      "lag_1": 1222.0,
+      "first_target": "2017-07-04",
+      "last_target": "2017-07-18",
+      "predicted_total": 38183.3839894238,
+      "horizons": 15,
+      "streamlit": "origin, chart and forecast table verified",
+      "post_http": 200
+    }
+  ],
+  "model_version": "9f8be5ab820c4af7821e3b3996b1be7b",
+  "postgres": "17.12 (Debian 17.12-1.pgdg13+1)",
+  "kafka": "topic created",
+  "sprint1_parity": {
+    "checked": true,
+    "rows": 26730,
+    "max_absolute_difference": 1.8189894035458565e-12
+  },
+  "http": "health, ready, docs, OpenAPI, stores and families OK",
+  "partial_day": {
+    "simulation_id": "check-21633396ce72",
+    "start_date": "2017-07-02",
+    "end_date": "2017-08-15",
+    "history_start": "2013-01-01",
+    "available_date": "2017-07-01",
+    "last_complete_date": "2017-07-01",
+    "model_version": "9f8be5ab820c4af7821e3b3996b1be7b",
+    "expected": 1782,
+    "received": 1781,
+    "inserted": 1781,
+    "duplicates": 0,
+    "rejected": 0,
+    "state": "in_progress"
+  },
+  "republication": {
+    "before": 1782,
+    "after": 1782
+  },
+  "retained_predictions": 80190
+}

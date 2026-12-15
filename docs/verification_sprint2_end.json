@@ -1,0 +1,23 @@
+{
+  "status": {
+    "simulation_id": "end-9af2a1b510",
+    "start_date": "2017-08-14",
+    "end_date": "2017-08-15",
+    "history_start": "2013-01-01",
+    "available_date": "2017-08-15",
+    "last_complete_date": "2017-08-15",
+    "model_version": "9f8be5ab820c4af7821e3b3996b1be7b",
+    "expected": 1782,
+    "received": 3564,
+    "inserted": 3564,
+    "duplicates": 0,
+    "rejected": 0,
+    "state": "finished"
+  },
+  "seconds_per_day": 5.0,
+  "origin": "2017-08-15",
+  "comparison": "Sprint 1 forecast.csv",
+  "matched_rows": 26730,
+  "max_absolute_difference": 1.8189894035458565e-12,
+  "last_target": "2017-08-30"
+}
