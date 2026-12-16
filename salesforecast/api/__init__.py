@@ -1,0 +1,1 @@
+"""SalesForecastAI REST interface."""
